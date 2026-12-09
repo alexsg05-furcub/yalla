@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "units": [
+  {"id":"movilidad","title":"Llegar en transporte","level":"A2","variant":"Levantino","description":"Pregunta por la parada y avisa cuándo debes bajar."}
+ ],
+ "items": [
+  {"id":"bus-say","arabic":"وِين مَوْقَف الْبَاص؟","latin":"wēn mawʾaf il-bāṣ?","spanish":"¿Dónde está la parada del autobús?","variant":"Levantino","level":"A2","unit":"movilidad","category":"Expresión","note":"La realización glotal de ق es habitual en variedades urbanas. Otras conservan una consonante oclusiva."},
+  {"id":"bus-stop","arabic":"بَدِّي اِنْزَل هُون","latin":"baddī inzal hōn","spanish":"Quiero bajar aquí","variant":"Levantino","level":"A2","unit":"movilidad","category":"Expresión","note":"También se oye biddī en otras variedades levantinas."},
+  {"id":"bus-next","arabic":"الْمَوْقَف الْجَاي","latin":"il-mawʾaf il-jāy","spanish":"La próxima parada","variant":"Levantino","level":"A2","unit":"movilidad","category":"Expresión"}
+ ]
+}
