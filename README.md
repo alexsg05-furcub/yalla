@@ -133,13 +133,34 @@ El servidor entrega archivos estáticos. La aplicación guarda progreso y grabac
 
 ## Importar un módulo PDF con audio
 
-En **Biblioteca → Importar → Importar módulo (PDF y audio)**, carga el companion y las pistas de una lección. Introduce los números físicos del PDF. El motor renderiza páginas escaneadas y busca filas bilingües por posición. El caso comprobado es el *Syrian Course, Module 1* del DLI. Para la lección 1, las páginas 13–15 contienen explicaciones y 16–17 contienen el primer ejercicio bilingüe. El PDF contiene cuatro lecciones y la pista entregada corresponde a la primera según su nombre.
+En **Biblioteca → Importar → Importar módulo (PDF y audio)**, carga el companion y las pistas de una lección. Puedes acotar la lección con los números físicos del PDF. El valor inicial abarca todo el documento. El motor renderiza páginas escaneadas y busca filas bilingües por posición. El caso comprobado es el *Syrian Course, Module 1* del DLI. Para la lección 1, las páginas 13–15 contienen explicaciones y 16–17 contienen el primer ejercicio bilingüe. El PDF contiene cuatro lecciones y la pista entregada corresponde a la primera según su nombre.
+
+Pulsa **Generar tarjetas automáticamente** para transcribir las pistas en árabe, buscar las frases del PDF en el audio y recortarlas con sus marcas de tiempo. YALLA traduce los enunciados en inglés al español y adjunta las notas del libro que contienen una referencia textual a la ficha. Al terminar, puedes **Exportar APKG** o **Añadir a Repaso** de una vez. El resultado indica cuántas fichas quedaron sin audio cuando la transcripción y el PDF no coincidieron.
+
+La primera generación automática necesita conexión para descargar los modelos Whisper y OPUS de Hugging Face (aproximadamente 350 MB). Los PDFs y audios se procesan dentro del navegador. Las pistas largas pueden tardar varios minutos. Para trabajar a mano, pulsa **Extraer tarjetas del PDF** y sigue estos pasos.
 
 1. Extrae candidatos y consulta la imagen de la página para confirmar cada línea. Edita el árabe y escribe la respuesta en español. Para ejercicios sin una pareja recuperable, añade una tarjeta manual.
 2. Puedes copiar una nota OCR de la sección de explicaciones y editarla o resumirla. El inglés de origen y las páginas quedan anotados. Los errores de OCR y los emparejamientos por posición requieren revisión.
 3. Escoge una pista. «Detectar pausas» propone rangos de audio; también puedes marcar inicio y fin desde el reproductor o introducir segundos. Escucha el fragmento y confirma la tarjeta. El motor no identifica por contenido a qué frase pertenece un corte.
 4. «Añadir a Repaso» crea tarjetas FSRS de reconocimiento y producción, además de escucha si hay un recorte. «Exportar APKG» descarga un mazo de Anki con notas, plantillas y clips WAV; en Anki se abre con **Archivo → Importar**.
 
-El OCR se ejecuta en el navegador con PDF.js y Tesseract. La primera vez requiere servir los recursos OCR desde el mismo origen. En la PWA se conservan en caché cuando se solicitan. El PDF y los audios que elijas permanecen en el navegador. El paquete del proyecto no incluye el material del curso. El flujo está orientado a fragmentos de una lección y a revisión humana. No integra traducción automática, reconocimiento de voz ni generación de soluciones ausentes en el PDF.
+El OCR se ejecuta en el navegador con PDF.js y Tesseract. La primera vez requiere servir los recursos OCR desde el mismo origen. En la PWA se conservan en caché cuando se solicitan. El paquete del proyecto no incluye el material del curso. Los ejercicios cuya respuesta no aparece en el PDF siguen admitiendo la creación manual de fichas.
 
 Para ejecutar la prueba con los archivos originales configura `YALLA_MODULE_PDF` y `YALLA_MODULE_AUDIO` con sus rutas y ejecuta `npm run test:e2e -- tests/module.e2e.spec.ts`.
+
+## Activar Supabase
+
+YALLA puede guardar una copia privada de los mazos, las fichas, los favoritos, el historial de práctica y repaso y los audios e imágenes que adjuntaste a las fichas. Los PDF y las pistas originales se siguen procesando en el navegador. Las grabaciones personales, los ajustes y las descargas sin conexión se quedan en el dispositivo.
+
+1. Crea un proyecto **Free** en el [panel de Supabase](https://supabase.com/dashboard).
+2. En **SQL Editor → New query**, pega todo el archivo [supabase/setup.sql](supabase/setup.sql) y pulsa **Run**. Crea la tabla `yalla_study`, el bucket privado `yalla-media` y las políticas para que cada usuario acceda únicamente a su copia y a sus archivos.
+3. En **Authentication → URL Configuration**, pon la URL publicada de YALLA como **Site URL**. Añade la URL local exacta, por ejemplo `http://localhost:5173/`, y la publicada a **Redirect URLs**. Si tu aplicación está bajo una ruta, incluye esa ruta. Mantén habilitado el proveedor **Email**. Si la confirmación de correo está habilitada, abre el enlace que Supabase envía al registrarte.
+4. Copia `.env.example` a `.env.local`. Desde **Connect** en Supabase copia **Project URL** en `VITE_SUPABASE_URL` y la clave **Publishable** (empieza por `sb_publishable_`) en `VITE_SUPABASE_PUBLISHABLE_KEY`. Usa únicamente esa clave pública en el frontend. Para publicar, define esas mismas variables en el entorno de compilación y vuelve a ejecutar el build. Para desarrollo local, inicia o reinicia con `npm run dev`.
+5. En el navegador con tus fichas, abre **Perfil y progreso → Cuenta y nube**, crea una cuenta o inicia sesión y pulsa **Guardar en la nube**. Esta primera copia vincula el navegador a tu cuenta. En otro dispositivo, inicia sesión en la misma cuenta y pulsa **Cargar desde la nube**. Esta acción sustituye los mazos, favoritos e historial de estudio locales por la copia descargada. Si el dispositivo ya tiene datos que quieras conservar, exporta una copia local antes.
+6. En un navegador vinculado y con sesión activa, **Añadir a Repaso** intenta actualizar la copia después de guardar un módulo. Espera el aviso **Mazo guardado en la nube**. Para publicar cambios posteriores de estudio, pulsa **Guardar en la nube**. Si modificaste la copia desde otro dispositivo, YALLA rechaza la escritura antigua. Exporta una copia local si necesitas conservar los cambios de ambos dispositivos antes de elegir la versión que quieres cargar.
+
+El parámetro de configuración se aplica al recompilar Vite. Con las variables vacías, YALLA funciona en modo local. El plan gratuito de Supabase admite hasta 50 MB por archivo y 1 GB de archivos en total. Si falla la subida, el mazo sigue en IndexedDB. Guardar una copia nueva actualiza la referencia a los archivos del mazo. Los archivos de versiones anteriores se conservan en el bucket y pueden seguir ocupando espacio.
+
+### Publicar en GitHub Pages
+
+En el repositorio, selecciona **Settings → Pages → Source → GitHub Actions**. El flujo **Publicar YALLA en GitHub Pages** compila y publica los cambios de `main`. La configuración pública de este despliegue está en `.env.production`. Para usar otro proyecto de Supabase, configura las dos variables de Vite en el entorno de compilación o sustituye esos valores públicos. Supabase debe permitir la URL publicada completa en **Authentication → URL Configuration**.

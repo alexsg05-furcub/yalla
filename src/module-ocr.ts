@@ -11,13 +11,14 @@ async function recognize(worker:Awaited<ReturnType<typeof createWorker>>,canvas:
  const {data}=await worker.recognize(canvas,{rectangle:{left:x,top:0,width:Math.round(canvas.width*right)-x,height:canvas.height}},{blocks:true})
  return (data.blocks??[]).flatMap(block=>block.paragraphs.flatMap(p=>p.lines.map(line=>({text:clean(line.text),top:line.bbox.y0,bottom:line.bbox.y1,left:line.bbox.x0}))))
 }
-export interface PageScan { page:number; kind:string; english:string; arabic:string; image:string; notes:string[] }
-export async function scanModule(file:File,first:number,last:number,onStatus:(text:string)=>void,signal:AbortSignal){
+export interface PageScan { page:number; kind:string; english:string; arabic:string; image:string; notes:string[]; noteArabic?:string[] }
+export async function scanModule(file:File,first:number,lastPage:number|undefined,onStatus:(text:string)=>void,signal:AbortSignal){
  const task=getDocument({data:await file.arrayBuffer(),enableXfa:false,wasmUrl:assets})
  let eng:Awaited<ReturnType<typeof createWorker>>|undefined,ara:typeof eng
  const options={workerPath:assets+'worker.min.js',corePath:assets+'tesseract-core-lstm.wasm.js',langPath:assets,cacheMethod:'none' as const,errorHandler:()=>{}}
  try {
   const pdf=await task.promise
+  const last=lastPage??pdf.numPages
   if(!Number.isInteger(first)||!Number.isInteger(last)||first<1||last<first||last>pdf.numPages)throw Error('El PDF tiene '+pdf.numPages+' páginas. Revisa el rango.')
   onStatus('Cargando OCR local de árabe e inglés…')
   eng=await createWorker('eng',1,options)
@@ -42,10 +43,11 @@ export async function scanModule(file:File,first:number,last:number,onStatus:(te
    else if(/communicative\s+exchanges/i.test(heading))kind='Diálogo'
    const arabic=await recognize(ara,canvas,.51,.93)
    const notes:string[]=[]
+   const noteTops:number[]=[]
    if(kind==='Explicación'){
     const body=mergeRows(await recognize(eng,canvas,.1,.92))
     for(const line of body.filter(l=>l.top>canvas.height*.17&&l.bottom<canvas.height*.93)){
-     if(/^\d{1,2}[.)]\s/.test(line.text))notes.push(line.text)
+     if(/^\d{1,2}[.)]\s/.test(line.text)){notes.push(line.text);noteTops.push(line.top)}
      else if(notes.length)notes[notes.length-1]+=' '+line.text
     }
    }
@@ -53,7 +55,11 @@ export async function scanModule(file:File,first:number,last:number,onStatus:(te
    const preview=document.createElement('canvas')
    preview.width=550;preview.height=Math.round(canvas.height*550/canvas.width)
    preview.getContext('2d')!.drawImage(canvas,0,0,preview.width,preview.height)
-   pages.push({page:number,kind,notes,english:left,arabic:arabic.map(l=>l.text).join('\n'),image:preview.toDataURL('image/jpeg',.7)})
+   const noteArabic=noteTops.map((top,i)=>arabic
+    .filter(line=>line.top>=top-8&&line.top<(noteTops[i+1]??canvas.height*.93)-8)
+    .sort((a,b)=>a.top-b.top)
+    .map(line=>line.text).join(' '))
+   pages.push({page:number,kind,notes,noteArabic,english:left,arabic:arabic.map(l=>l.text).join('\n'),image:preview.toDataURL('image/jpeg',.7)})
    canvas.width=0;page.cleanup()
   }
   return {pages,drafts}

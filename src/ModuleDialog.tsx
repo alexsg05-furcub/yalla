@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { saveLinkedCloudStudy, supabase } from './cloud-study'
 import { Dialog } from './ui'
 import { clipWav, decodeAudio, detectClips, newDraft, type Clip, type Draft } from './module-engine'
 import { commitImport, fields, guess, type ImportPreview } from './transfer'
@@ -12,7 +13,7 @@ function useUrl(blob:Blob|undefined) {
  return url
 }
 export function ModuleDialog({onClose}:{onClose:()=>void}) {
- const [pdf,setPdf]=useState<File>(),[tracks,setTracks]=useState<File[]>([]),[deck,setDeck]=useState(''),[first,setFirst]=useState(13),[last,setLast]=useState(17)
+ const [pdf,setPdf]=useState<File>(),[tracks,setTracks]=useState<File[]>([]),[deck,setDeck]=useState(''),[first,setFirst]=useState(1),[last,setLast]=useState('')
  const [pages,setPages]=useState<PageScan[]>([]),[rows,setRows]=useState<Draft[]>([]),[selected,select]=useState(''),[shown,setShown]=useState(0),[pageView,setPageView]=useState(false)
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[cuts,setCuts]=useState<Clip[]>([]),[cursor,setCursor]=useState(0),[preview,setPreview]=useState<Blob>()
  const active=rows.find(r=>r.id===selected), page=pages.find(p=>p.page===shown)
@@ -31,22 +32,31 @@ export function ModuleDialog({onClose}:{onClose:()=>void}) {
   try{await action()}catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setMessage((e as Error).message)}
   finally{setBusy(false)}
  }
- const scan=()=>void run(async()=>{
+ const scan=(automatic:boolean)=>void run(async()=>{
   if(!pdf)return
   const controller=new AbortController()
   task.current=controller
   try{
    const {scanModule}=await import('./module-ocr')
-   const result=await scanModule(pdf,first,last,setMessage,controller.signal)
+   const result=await scanModule(pdf,first,last===''?undefined:Number(last),setMessage,controller.signal)
    setPages(result.pages);setRows(result.drafts);setShown(first);setPreview(undefined);setCuts([])
    if(result.drafts[0])pick(result.drafts[0]);else select('')
-   setMessage(result.drafts.length+' candidatos. Compara con el original y confirma las tarjetas que quieras conservar.')
+   if(!automatic||!result.drafts.length){
+    setMessage(result.drafts.length+' candidatos. Puedes cotejarlos con el original.')
+    return
+   }
+   const {prepareModule}=await import('./module-automatic')
+   const prepared=await prepareModule(result.drafts,result.pages,tracks,setMessage,controller.signal)
+   setRows(prepared)
+   const matched=prepared.filter(row=>row.track>=0).length
+  setMessage(prepared.length+' tarjetas listas: '+matched+' con audio y '+(prepared.length-matched)+' sin coincidencia de audio. Pulsa «Añadir a Repaso» para guardarlas en YALLA o «Exportar APKG» para llevarlas a Anki.')
   }finally{task.current=undefined}
  })
  const add=()=>{const draft=newDraft(shown||first,page?.kind);setRows(old=>[...old,draft]);pick(draft)}
  const notes=pages.flatMap(p=>p.notes.map((text,index)=>({page:p.page,index,text})))
  const ready=rows.filter(r=>r.reviewed&&r.arabic.trim()&&r.translation.trim())
  const save=(anki:boolean)=>void run(async()=>{
+  setMessage(anki?'Preparando la descarga para Anki…':'Guardando el mazo en YALLA…')
   const items:ImportPreview={rows:[],columns:[...fields],deck:deck.trim()||'Módulo importado',report:[],assets:new Map()}
   for(const row of ready){
    const filename=row.track>=0?'yalla-'+row.id+'.wav':''
@@ -58,20 +68,38 @@ export function ModuleDialog({onClose}:{onClose:()=>void}) {
    const context=[row.explanation,'Fuente: '+pdf?.name+' · pág. '+row.page+' · '+row.kind,row.original&&'Original del curso: '+row.original,source&&'Audio: '+source.name+' · '+row.start+'–'+row.end+' s'].filter(Boolean)
    items.rows.push({arabic:escape(row.arabic),spanish:escape(row.translation),latin:'',note:context.map(text=>escape(text).replaceAll('\n','<br>')).join('<br>'),tags:'modulo '+row.kind.toLowerCase(),audio:filename,image:''})
   }
-  if(anki){const {exportModuleAnki}=await import('./module-anki');await exportModuleAnki(items);setMessage('Paquete de Anki exportado.');return}
+  if(anki){const {exportModuleAnki}=await import('./module-anki');await exportModuleAnki(items);setMessage('Descarga del paquete de Anki iniciada. Busca el archivo .apkg en Descargas.');return}
   const result=await commitImport(items,guess(items.columns),'Levantino','A1',true)
-  setMessage(result.imported+' tarjetas importadas · '+result.skipped+' omitidas por duplicado o incompletas.')
+  const saved=result.imported+' tarjetas importadas en «'+items.deck+'». '+result.skipped+' omitidas por duplicado o incompletas. Consulta el mazo en Repaso → Mazos.'
+  setMessage(saved)
+  if(supabase&&result.imported){
+   setMessage(saved+' Comprobando la copia en la nube…')
+   try{
+    const synchronized=await saveLinkedCloudStudy()
+    setMessage(saved+(synchronized?' Mazo guardado en la nube.':' Para guardar en la nube, abre Perfil y progreso → Cuenta y nube.'))
+   }catch(error){
+    const detail=error && typeof error==='object' && 'message' in error ? String(error.message) : String(error)
+    setMessage(saved+' Guardado en este dispositivo. La copia en la nube no se actualizó. '+detail)
+   }
+  }
  })
- return <Dialog title="Importar módulo de curso" onClose={onClose}>
-  <p>Elige las páginas de una lección y sus pistas. El PDF y el audio se procesan en este navegador.</p>
+ return <Dialog title="Importar módulo de curso" onClose={onClose} explicitClose>
+  <p>Carga el PDF y las pistas. Tras generar las tarjetas, elige guardarlas en YALLA o descargar el mazo para Anki.</p>
   <fieldset className="moduleFields" disabled={busy}>
-   <label className="field">PDF del módulo<input type="file" accept="application/pdf,.pdf" onChange={e=>{const file=e.target.files?.[0];setPdf(file);setDeck(file?.name.replace(/\.pdf$/i,'')??'')}}/></label>
+   <label className="field">PDF del módulo<input type="file" accept="application/pdf,.pdf" onChange={e=>{
+    const file=e.target.files?.[0]
+    setPdf(file);setDeck(file?.name.replace(/\.pdf$/i,'')??'')
+    setRows([]);setPages([]);select('');setCuts([]);setPreview(undefined);setMessage('')
+   }}/></label>
    <label className="field">Pistas de la lección<input type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a" multiple onChange={e=>{setTracks(Array.from(e.target.files??[]));setRows(old=>old.map(row=>({...row,track:-1,start:'',end:''})));setCuts([]);setPreview(undefined)}}/></label>
    <label className="field">Primera página del PDF<input type="number" min="1" value={first} onChange={e=>setFirst(+e.target.value)}/></label>
-   <label className="field">Última página del PDF<input type="number" min="1" value={last} onChange={e=>setLast(+e.target.value)}/></label>
+   <label className="field">Última página del PDF<input type="number" min="1" placeholder="Hasta el final" value={last} onChange={e=>setLast(e.target.value)}/></label>
    <label className="field">Nombre del mazo<input value={deck} onChange={e=>setDeck(e.target.value)}/></label>
-   <button className="primary" disabled={!pdf} onClick={scan}>Extraer tarjetas del PDF</button>
+   <button className="primary" disabled={!pdf||!tracks.length} onClick={()=>scan(true)}>Generar tarjetas automáticamente</button>
+   <button className="secondary" disabled={!pdf} onClick={()=>scan(false)}>Extraer tarjetas del PDF</button>
   </fieldset>
+  {message&&<p role="status">{message}</p>}
+  {!!rows.length&&<div className="chiprow"><button className="primary" disabled={busy||!ready.length} onClick={()=>save(false)}>Añadir {ready.length} a Repaso</button><button className="secondary" disabled={busy||!ready.length} onClick={()=>save(true)}>Exportar APKG</button></div>}
   {!!pages.length&&<>
    <div className="chiprow"><label className="field">Página del PDF<select value={shown} onChange={e=>setShown(+e.target.value)}>{pages.map(p=><option key={p.page} value={p.page}>{p.page} · {p.kind}</option>)}</select></label><button className="secondary" onClick={()=>setPageView(v=>!v)}>{pageView?'Ocultar original':'Ver original y OCR'}</button><button className="secondary" disabled={busy} onClick={add}>Añadir tarjeta manual</button></div>
    {pageView&&page&&<details open><summary>Página {page.page}</summary><img className="modulePage" src={page.image} alt={'Página original '+page.page}/><details><summary>Texto OCR de la página</summary><pre className="moduleText">{page.english}</pre><pre className="moduleText" dir="rtl" lang="ar">{page.arabic}</pre></details></details>}
@@ -95,7 +123,5 @@ export function ModuleDialog({onClose}:{onClose:()=>void}) {
    </>}
    <label className="inline moduleConfirm"><input type="checkbox" checked={active.reviewed} onChange={e=>update({reviewed:e.target.checked})}/> Confirmar esta tarjeta</label>
   </fieldset>}
-  {!!rows.length&&<div className="chiprow"><button className="primary" disabled={busy||!ready.length} onClick={()=>save(false)}>Añadir {ready.length} a Repaso</button><button className="secondary" disabled={busy||!ready.length} onClick={()=>save(true)}>Exportar APKG</button></div>}
-  {message&&<p role="status">{message}</p>}
  </Dialog>
 }

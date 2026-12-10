@@ -20,10 +20,12 @@ class YallaDB extends Dexie {
  custom!:Table<Lexeme,string>; cards!:Table<Flashcard,string>; reviews!:Table<Review,number>; attempts!:Table<Attempt,number>
  favorites!:Table<{id:string},string>; downloads!:Table<Download,string>; recordings!:Table<Recording,number>
  prefs!:Table<{id:string;value:Settings},string>; assets!:Table<{id:string;blob:Blob},string>
+ cloud!:Table<{id:'study';owner:string;revision:string},string>
  constructor() {
   super('yalla-local')
   this.version(1).stores({custom:'id,unit',cards:'id,itemId',reviews:'++id,cardId,at',attempts:'++id,itemId,at',favorites:'id',downloads:'id',recordings:'++id,itemId',prefs:'id'})
   this.version(2).stores({assets:'id'})
+  this.version(3).stores({cloud:'id'})
  }
 }
 export const db = new YallaDB()

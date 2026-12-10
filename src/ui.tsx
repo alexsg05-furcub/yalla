@@ -8,10 +8,10 @@ import { db, type Settings } from './store'
 export function Arabic({children,className=''}:{children:ReactNode;className?:string}) {
  return <bdi dir="rtl" lang="ar" className={'arabic '+className}>{children}</bdi>
 }
-export function Dialog({title,children,onClose}:{title:string;children:ReactNode;onClose:()=>void}) {
+export function Dialog({title,children,onClose,explicitClose=false}:{title:string;children:ReactNode;onClose:()=>void;explicitClose?:boolean}) {
  const ref=useRef<HTMLDialogElement>(null), id=useId()
  useEffect(()=>{const dialog=ref.current;dialog?.showModal();return()=>dialog?.close()},[])
- return <dialog ref={ref} onCancel={onClose} aria-labelledby={id} onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
+ return <dialog ref={ref} onCancel={e=>{if(explicitClose)e.preventDefault();else onClose()}} aria-labelledby={id} onClick={e=>{if(!explicitClose&&e.target===e.currentTarget)onClose()}}>
   <div className="dialogInner"><div className="panelHeading"><h2 id={id}>{title}</h2><button className="icon" aria-label="Cerrar" onClick={onClose}><X size={19}/></button></div>{children}</div>
  </dialog>
 }

@@ -106,9 +106,22 @@ function encodeBlob(blob:Blob):Promise<string>{
  return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob)})
 }
 function decodeBlob(data:string,type:string){return new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type})}
+const studyTables = [db.custom, db.cards, db.reviews, db.attempts, db.favorites, db.assets]
+async function readStudyTables() {
+ const [custom,cards,reviews,attempts,favorites,assets]=await Promise.all([
+  db.custom.toArray(),db.cards.toArray(),db.reviews.toArray(),db.attempts.toArray(),db.favorites.toArray(),db.assets.toArray(),
+ ])
+ return {custom,cards,reviews,attempts,favorites,assets}
+}
+export function readCloudStudy() {
+ return db.transaction('r',[...studyTables,db.cloud],async()=>{
+  const [{assets,...study},linked]=await Promise.all([readStudyTables(),db.cloud.get('study')])
+  return {study,assets,linked}
+ })
+}
 export async function exportBackup() {
  const data=await db.transaction('r',db.tables,async()=>({
-  custom:await db.custom.toArray(), cards:await db.cards.toArray(),reviews:await db.reviews.toArray(),attempts:await db.attempts.toArray(),favorites:await db.favorites.toArray(),downloads:await db.downloads.toArray(),prefs:await db.prefs.toArray(),recordings:await db.recordings.toArray(),assets:await db.assets.toArray()
+  ...await readStudyTables(),downloads:await db.downloads.toArray(),prefs:await db.prefs.toArray(),recordings:await db.recordings.toArray(),
  }))
  const recordings=await Promise.all(data.recordings.map(async({blob,...r})=>({...r,mime:blob.type,data:await encodeBlob(blob)})))
  const assets=await Promise.all(data.assets.map(async({blob,id})=>({id,mime:blob.type,data:await encodeBlob(blob)})))
@@ -127,15 +140,27 @@ const backup=z.object({version:z.literal(1),
  recordings:z.array(z.object({id:z.number().optional(),itemId:z.string(),at:z.number(),mime:z.string(),data:z.string()})),
  assets:z.array(z.object({id:z.string(),mime:z.string(),data:z.string()})).default([])
 })
+export const cloudStudySchema = backup.pick({version:true,custom:true,cards:true,reviews:true,attempts:true,favorites:true})
+async function writeStudy(study:z.output<typeof cloudStudySchema>,assets:{id:string;blob:Blob}[]) {
+ await db.custom.bulkPut(study.custom.map(x=>({...x,media:{audio:permittedMedia(x.media?.audio),image:permittedMedia(x.media?.image)}})))
+ await db.cards.bulkPut(study.cards as Flashcard[]);await db.reviews.bulkPut(study.reviews as Review[]);await db.attempts.bulkPut(study.attempts)
+ await db.favorites.bulkPut(study.favorites);await db.assets.bulkPut(assets)
+}
+export function restoreCloudStudy(study:z.output<typeof cloudStudySchema>,assets:{id:string;blob:Blob}[],owner:string,revision:string){
+ return db.transaction('rw',[...studyTables,db.cloud],async()=>{
+  await Promise.all(studyTables.map(table=>table.clear()))
+  await writeStudy(study,assets)
+  await db.cloud.put({id:'study',owner,revision})
+ })
+}
 export async function restoreBackup(file:File){
  const parsed=backup.parse(JSON.parse(await file.text()))
  const recordings=parsed.recordings.map(({data,mime,...record})=>({...record,blob:decodeBlob(data,mime)}))
  const assets=parsed.assets.map(({data,mime,id})=>({id,blob:decodeBlob(data,mime)}))
  await db.transaction('rw',db.tables,async()=>{
   await Promise.all(db.tables.map(table=>table.clear()))
-  await db.custom.bulkPut(parsed.custom.map(x=>({...x,media:{audio:permittedMedia(x.media?.audio),image:permittedMedia(x.media?.image)}})))
-  await db.cards.bulkPut(parsed.cards as Flashcard[]);await db.reviews.bulkPut(parsed.reviews as Review[]);await db.attempts.bulkPut(parsed.attempts)
-  await db.favorites.bulkPut(parsed.favorites);await db.downloads.bulkPut(parsed.downloads);await db.prefs.bulkPut(parsed.prefs.map(p=>({...p,value:{...defaults,...p.value}})))
-  await db.recordings.bulkPut(recordings);await db.assets.bulkPut(assets)
+  await writeStudy(parsed,assets)
+  await db.downloads.bulkPut(parsed.downloads);await db.prefs.bulkPut(parsed.prefs.map(p=>({...p,value:{...defaults,...p.value}})))
+  await db.recordings.bulkPut(recordings)
  })
 }
