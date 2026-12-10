@@ -130,3 +130,16 @@ La transliteración marca vocales largas con ā, ī y ū, la hamza con ʾ, la ʿ
 El servidor entrega archivos estáticos. La aplicación guarda progreso y grabaciones en el navegador y solicita acceso al micrófono al iniciar una grabación. Solicita síntesis solo a voces declaradas locales por el sistema. La PWA almacena en caché la compilación, incluidas las grabaciones pequeñas de esta edición. La descarga de una unidad comprueba disponibilidad y conserva un marcador personal. Borrar un marcador conserva los recursos que pertenecen a la instalación general. Usa **Perfil y progreso → Borrar datos personales** para eliminar información personal. El navegador puede purgar su almacenamiento y el uso privado puede impedir la instalación.
 
 [Registro de fuentes](FUENTES.md) · [Estado de la entrega](ESTADO.md)
+
+## Importar un módulo PDF con audio
+
+En **Biblioteca → Importar → Importar módulo (PDF y audio)**, carga el companion y las pistas de una lección. Introduce los números físicos del PDF. El motor renderiza páginas escaneadas y busca filas bilingües por posición. El caso comprobado es el *Syrian Course, Module 1* del DLI. Para la lección 1, las páginas 13–15 contienen explicaciones y 16–17 contienen el primer ejercicio bilingüe. El PDF contiene cuatro lecciones y la pista entregada corresponde a la primera según su nombre.
+
+1. Extrae candidatos y consulta la imagen de la página para confirmar cada línea. Edita el árabe y escribe la respuesta en español. Para ejercicios sin una pareja recuperable, añade una tarjeta manual.
+2. Puedes copiar una nota OCR de la sección de explicaciones y editarla o resumirla. El inglés de origen y las páginas quedan anotados. Los errores de OCR y los emparejamientos por posición requieren revisión.
+3. Escoge una pista. «Detectar pausas» propone rangos de audio; también puedes marcar inicio y fin desde el reproductor o introducir segundos. Escucha el fragmento y confirma la tarjeta. El motor no identifica por contenido a qué frase pertenece un corte.
+4. «Añadir a Repaso» crea tarjetas FSRS de reconocimiento y producción, además de escucha si hay un recorte. «Exportar APKG» descarga un mazo de Anki con notas, plantillas y clips WAV; en Anki se abre con **Archivo → Importar**.
+
+El OCR se ejecuta en el navegador con PDF.js y Tesseract. La primera vez requiere servir los recursos OCR desde el mismo origen. En la PWA se conservan en caché cuando se solicitan. El PDF y los audios que elijas permanecen en el navegador. El paquete del proyecto no incluye el material del curso. El flujo está orientado a fragmentos de una lección y a revisión humana. No integra traducción automática, reconocimiento de voz ni generación de soluciones ausentes en el PDF.
+
+Para ejecutar la prueba con los archivos originales configura `YALLA_MODULE_PDF` y `YALLA_MODULE_AUDIO` con sus rutas y ejecuta `npm run test:e2e -- tests/module.e2e.spec.ts`.

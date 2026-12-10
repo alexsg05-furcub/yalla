@@ -5,7 +5,7 @@ import packageManifest from '../package.json' with { type: 'json' }
 
 const manifest = Object.keys(packageManifest.dependencies)
 const installed = await readdir('node_modules')
-const thirdParty = [...manifest, 'scheduler', 'dexie-react-hooks', ...installed.filter(name => name.startsWith('workbox-'))]
+const thirdParty = [...manifest, 'scheduler', 'dexie-react-hooks', 'tesseract.js-core', ...installed.filter(name => name.startsWith('workbox-'))]
 const zip = new JSZip()
 const project = zip.folder('yalla')
 let licenses = '# Avisos de terceros\n\n'
@@ -22,7 +22,7 @@ async function include(path) {
   const files = await readdir(path, { withFileTypes: true })
   for (const file of files) {
     const location = join(path, file.name)
-    if (location === 'dist/yalla-proyecto.zip') continue
+    if (location === 'dist/yalla-proyecto.zip' || location === 'public/ocr') continue
     if (file.isDirectory()) await include(location)
     else if (file.isFile()) project.file(location, await readFile(location))
   }

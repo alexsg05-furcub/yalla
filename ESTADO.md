@@ -30,3 +30,7 @@
 ## Verificación ejecutada
 
 Resultado comprobado el 9 de diciembre de 2026: cuatro pruebas unitarias y ocho pruebas de navegador aprobadas. La compilación de producción incluye comprobación TypeScript y precaché. Las pruebas unitarias validan intervalos FSRS, persistencia, límites de la cola, alfabeto, corrección y generación de actividades. Las pruebas Chromium cubren navegación, corrección, reproducción y transcripción, importación, copia y restauración, descarga, reapertura offline, RTL, evaluación de instalabilidad, layout del viewport móvil, historia, lienzo y comprobaciones automatizadas de accesibilidad. La grabación se verificó con un micrófono simulado. Una sesión persistente de Chromium devolvió cero errores de instalabilidad. La reproducción y grabación dependen de permisos y dispositivos del usuario.
+
+## Importador de módulos PDF y audio
+
+Implementado y comprobado con el companion escaneado del módulo 1 del DLI y un MP3 de la lección 1. Conserva procedencia por página, muestra el original, propone parejas y notas OCR, permite corregir árabe y redactar respuestas en español, separa audio tras confirmar los límites y crea tarjetas FSRS o APKG. Se verificó que el backend de Anki importa las plantillas y el archivo WAV de una prueba. La compensación de errores del OCR, la selección de la nota aplicable y la correspondencia entre una frase y su recorte se revisan manualmente.

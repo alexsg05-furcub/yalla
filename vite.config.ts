@@ -13,6 +13,6 @@ export default defineConfig({
       theme_color: '#101416', background_color: '#101416',
       icons: [{ src:'icon-192.png', sizes:'192x192',type:'image/png' }, { src:'icon-512.png',sizes:'512x512',type:'image/png' }, { src:'icon-maskable.png', sizes:'512x512',type:'image/png',purpose:'maskable' }]
     },
-    workbox:{globPatterns:['**/*.{js,css,html,svg,png,woff2,wasm,wav,ogg,json}'], maximumFileSizeToCacheInBytes:4*1024*1024}
+    workbox:{globPatterns:['**/*.{js,css,html,svg,png,woff2,wasm,wav,ogg,json}'], globIgnores:['**/ocr/**','**/*pdf.worker*'], runtimeCaching:[{urlPattern:({url,sameOrigin})=>sameOrigin&&(url.pathname.includes('/ocr/')||/\/pdf\.worker[^/]*\.mjs$/.test(url.pathname)),handler:'CacheFirst', options:{cacheName:'yalla-local-ocr'}}], maximumFileSizeToCacheInBytes:4*1024*1024}
   })]
 })

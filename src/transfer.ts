@@ -76,7 +76,7 @@ export function mediaRef(value:string,kind:'audio'|'image') {
 function permittedMedia(value:string|undefined) {
  return value && (/^(asset:[\w-]+|\.\/?audio\/[\w.-]+)$/.test(value)||/^data:(image\/(png|jpeg|gif|webp)|audio\/(mpeg|wav|ogg|mp4));base64,[a-z0-9+/=]+$/i.test(value)) ? value : undefined
 }
-export async function commitImport(preview:ImportPreview,mapping:Mapping,variant:Lexeme['variant'],level:Lexeme['level']) {
+export async function commitImport(preview:ImportPreview,mapping:Mapping,variant:Lexeme['variant'],level:Lexeme['level'],moduleTracks=false) {
  const rows = preview.rows
  return db.transaction('rw',db.custom,db.cards,db.assets,async()=>{
   const keys=new Set((await allItems()).map(duplicateKey))
@@ -92,7 +92,7 @@ export async function commitImport(preview:ImportPreview,mapping:Mapping,variant
     const id=crypto.randomUUID()
     await db.assets.put({id,blob});item.media={...item.media,[type]:'asset:'+id}
    }
-   keys.add(duplicateKey(item));await db.custom.add(item);await db.cards.add(newCard(item.id));imported++
+   keys.add(duplicateKey(item));await db.custom.add(item);await db.cards.add(newCard(item.id));if(moduleTracks){await db.cards.add(newCard(item.id,'production'));if(item.media?.audio)await db.cards.add(newCard(item.id,'listening'))}imported++
   }
   return {imported,skipped}
  })

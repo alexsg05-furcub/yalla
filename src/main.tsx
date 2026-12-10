@@ -1,3 +1,4 @@
+import { ModuleDialog } from './ModuleDialog'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -103,7 +104,8 @@ function App(){
   </div>
   <nav className="mobileNav" aria-label="Menú principal móvil">{navigation.map(([id,label,Icon])=><a key={id} href={'#'+id} aria-current={section===id?'page':undefined}><Icon size={20}/><span>{label}</span></a>)}</nav>
   {(modal==='settings'||modal==='onboarding')&&<SettingsDialog initial={modal==='onboarding'} settings={data.settings} onClose={()=>setModal(undefined)}/>}
-  {modal==='import'&&<ImportDialog onClose={()=>setModal(undefined)}/>}
+  {modal==='import'&&<ImportDialog onClose={()=>setModal(undefined)} onModule={()=>setModal('module')}/>}
+  {modal==='module'&&<ModuleDialog onClose={()=>setModal(undefined)}/>}
   {modal==='new'&&<NewDialog data={data} onClose={()=>setModal(undefined)}/>}
   {modal==='resources'&&<Resources onClose={()=>setModal(undefined)}/>}
   {modal==='downloads'&&<Downloads data={data} onClose={()=>setModal(undefined)} onDownload={onDownload}/>}

@@ -12,7 +12,7 @@ import { Reading, readings } from './Reading'
 
 export type Section = 'feed'|'curso'|'repaso'|'biblioteca'|'perfil'
 export const levels:Lexeme['level'][]=['A0','A1','A2','B1','B2','C1']
-export type OpenModal = 'settings'|'import'|'new'|'resources'|'downloads'|'onboarding'
+export type OpenModal = 'settings'|'import'|'module'|'new'|'resources'|'downloads'|'onboarding'
 export interface Data {items:Lexeme[];cards:Flashcard[];attempts:Attempt[];reviews:Review[];favorites:Set<string>;downloads:Set<string>;settings:Settings}
 export function SectionTitle({label,title,description,action}:{label:string;title:string;description:string;action?:ReactNode}) {
  return <div className="pageTitle"><div><span className="eyebrow">{label}</span><h1>{title}</h1><p>{description}</p></div>{action}</div>
@@ -142,11 +142,11 @@ export function SettingsDialog({settings,initial,onClose}:{settings:Settings;ini
   </form>
  </Dialog>
 }
-export function ImportDialog({onClose}:{onClose:()=>void}) {
+export function ImportDialog({onClose,onModule}:{onClose:()=>void;onModule:()=>void}) {
  const [preview,setPreview]=useState<ImportPreview>(),[mapping,setMapping]=useState<Mapping>(),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[variant,setVariant]=useState<Lexeme['variant']>('Levantino'),[level,setLevel]=useState<Lexeme['level']>('A0')
  const load=async(file:File)=>{setBusy(true);setMessage('');setPreview(undefined);try{const p=await inspectImport(file);setPreview(p);setMapping(guess(p.columns))}catch(e){setMessage((e as Error).message)}finally{setBusy(false)}}
  const commit=async()=>{if(!preview||!mapping)return;setBusy(true);try{const result=await commitImport(preview,mapping,variant,level);setMessage([result.imported+' importadas · '+result.skipped+' omitidas (vacías o duplicadas).',...preview.report].join(' '));setPreview(undefined)}catch(e){setMessage((e as Error).message)}finally{setBusy(false)}}
- return <Dialog title="Importar mazo" onClose={onClose}><p>Formatos CSV, TSV, JSON y APKG. Selecciona qué campo corresponde a cada dato.</p>
+ return <Dialog title="Importar mazo" onClose={onClose}><button className="secondary" onClick={onModule}><BookOpen size={16}/> Importar módulo (PDF y audio)</button><p>Formatos CSV, TSV, JSON y APKG. Selecciona qué campo corresponde a cada dato.</p>
   <label className="dropButton"><FileUp size={20}/> Elegir archivo<input type="file" accept=".csv,.tsv,.json,.apkg" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f)void load(f)}}/></label>
   {preview&&mapping&&<><p>{preview.rows.length} notas en {preview.deck}</p><div className="settingsForm">{fields.map((key,i)=><label className="field" key={key}>{['Árabe','Español','Transliteración','Nota','Etiquetas','Audio','Imagen'][i]}<select value={mapping[key]} onChange={e=>setMapping({...mapping,[key]:e.target.value})}><option value="">Omitir</option>{preview.columns.map(column=><option key={column}>{column}</option>)}</select></label>)}
    <label className="field">Variante<select value={variant} onChange={e=>setVariant(e.target.value as Lexeme['variant'])}><option>Levantino</option><option>Fusha</option><option>Compartida</option></select></label>
